@@ -1,0 +1,11 @@
+{
+  "name": "ha-evening-card",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node build.mjs && TZ=Europe/Berlin node --test test/*.test.mjs",
+    "build": "node build.mjs"
+  },
+  "devDependencies": { "jsdom": "^25.0.0" }
+}
