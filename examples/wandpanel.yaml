@@ -1,0 +1,61 @@
+# Ganze Ansicht fürs Wall Panel. Alle Entitäten, Namen und Zeiten sind Platzhalter.
+# Einfügen: Ansicht bearbeiten → ⋮ → Im YAML-Editor bearbeiten → alles ersetzen.
+type: panel
+title: Abend
+path: abend
+icon: mdi:weather-night
+cards:
+  - type: custom:ha-evening-card
+    theme: auto
+    weather: weather.forecast_home
+    waste_calendar: calendar.abfall
+    route:
+      buffer: 5
+      variants:
+        - name: Büro
+          stops:
+            - name: Zuhause
+            - {name: Schule, info: Mia, travel: sensor.fahrzeit_zuhause_schule, usual: 12, arrive_by: "07:50", stay: 2}
+            - {name: KiTa, info: Ben, travel: sensor.fahrzeit_schule_kita, usual: 7, stay: 5}
+            - {name: Büro, info: Alex, travel: sensor.fahrzeit_kita_buero, usual: 18}
+    school:
+      name: Mia
+      lessons: calendar.stundenplan
+      dates: calendar.schultermine
+      daily: ["Brotdose, Flasche"]
+    kita:
+      name: Ben
+      calendar: calendar.kita
+      rain: Matschhose
+    packing:
+      - {match: Sport, item: Turnbeutel}
+      - {match: Schwimm, item: Schwimmsachen}
+    family:
+      - {entity: calendar.familie, name: Familie}
+    bedtime:
+      - {name: Ben, time: "19:15", free: "20:00"}
+      - {name: Mia, time: "20:00", free: "21:00"}
+    house:
+      openings:
+        - {entity: binary_sensor.garagentor, name: Garagentor}
+        - {entity: binary_sensor.terrassentuer, name: Terrassentür}
+      covers:
+        - {entity: cover.terrasse, name: Terrasse, door: binary_sensor.terrassentuer}
+        - {entity: cover.kueche, name: Küche}
+      lights:
+        - {entity: light.terrasse, name: Terrasse}
+      devices:
+        - {entity: switch.kochfeld_power, name: Kochfeld, operation: sensor.kochfeld_operation_state}
+    batteries:
+      - {entity: sensor.handy_batterie, name: Handy}
+    appliances:
+      - {name: Spülmaschine, operation: sensor.spuelmaschine_operation_state, progress: sensor.spuelmaschine_programm_fortschritt, sun: true}
+      - {name: Waschmaschine, operation: sensor.waschmaschine_operation_state, finish: sensor.waschmaschine_programm_endzeit, done: Wäsche herausnehmen}
+    sun:
+      roof:
+        - {azimuth: 180, tilt: 30, kwp: 10}
+    battery:
+      soc: sensor.speicher_ladestand
+      power: sensor.speicher_leistung
+      capacity: 10
+      reserve: 20
