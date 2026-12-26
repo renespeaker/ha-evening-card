@@ -12,7 +12,7 @@ Alle Namen, Termine und Werte in den Bildern sind erfunden.
 
 ## Was die Karte zeigt
 
-- **Kopf:** was noch offen ist, dazu „Ins Bett“ mit Countdown.
+- **Kopf:** was noch offen ist, dazu „Ins Bett“ mit Countdown. Werden morgen Tonnen abgeholt, steht dort groß „Gelbe Tonne rausstellen“, bis jemand „Steht draußen“ tippt. Rechts unter „Müll“ lässt sich das zurücknehmen.
 - **Links, Morgen:** Losfahrzeit, Einpack-Liste zum Abhaken, Stundenplan, Termine. Bei Frost zur Abfahrt kommt Zeit zum Scheibenkratzen dazu.
 - **Mitte, Haus-Check:** Türen, Rollos, Lichter und Geräte. Offenes steht oben, Rollos und Lichter lassen sich direkt schalten.
 - **Rechts:** Wetter am Morgen, Müll, Akkus unter der Schwelle, Einkaufsliste.

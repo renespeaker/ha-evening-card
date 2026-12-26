@@ -23,7 +23,7 @@ async function mount(scene = 'offen', config = CONFIG, change = () => {}, time =
 
 test('Abend mit Offenem: alle Bereiche', async () => {
   const { text } = await mount();
-  assert.match(text('top'), /Im Haus noch 3 Dinge offen/); assert.match(text('top'), /Dazu: Gelbe Tonne/); assert.match(text('top'), /Ben in 25 Min\./);
+  assert.match(text('top'), /Gelbe Tonne rausstellen/); assert.match(text('top'), /Abholung morgen früh · Dazu: 3 im Haus offen, \d einpacken, 2 laden/); assert.match(text('top'), /Ben in 25 Min\./);
   assert.match(text('morgen'), /07:33/); assert.match(text('morgen'), /Turnbeutel/); assert.match(text('morgen'), /Kuscheltier/); assert.doesNotMatch(text('morgen'), /Freispiel/);
   assert.match(text('haus'), /Garagentor offenseit 17:52/); assert.match(text('haus'), /schließt 2 Rollos, macht 1 Licht aus/);
   assert.match(text('prep'), /Gelbe Tonne rausstellen/); assert.match(text('prep'), /Tablet14 %|Tablet 14 %/); assert.match(text('prep'), /Backpapier/);
@@ -54,8 +54,8 @@ test('Abhaken bleibt gemerkt, bis der Tag wechselt', async () => {
 });
 
 test('kein Signal: nie grün', async () => {
-  const { text } = await mount('fertig', CONFIG, (h) => { h.states['binary_sensor.schiebetuer'].state = 'unavailable'; });
-  assert.match(text('top'), /Haus-Check unvollständig.*Schiebetür/); assert.doesNotMatch(text('haus'), /Alles zu und aus/); assert.match(text('haus'), /Kein SignalSchiebetür/);
+  const { text, tap } = await mount('fertig', CONFIG, (h) => { h.states['binary_sensor.schiebetuer'].state = 'unavailable'; });
+  assert.match(text('top'), /kein Signal: Schiebetür/); tap('.outbtn'); assert.match(text('top'), /Haus-Check unvollständig.*Schiebetür/); assert.doesNotMatch(text('haus'), /Alles zu und aus/); assert.match(text('haus'), /Kein SignalSchiebetür/);
 });
 
 test('freier Tag und unlesbarer Stundenplan', async () => {
@@ -90,4 +90,18 @@ test('Müll-Häkchen über den Helfer: gilt auf allen Geräten und lässt sich z
   assert.match(text('prep'), /Gelbe Tonne steht draußen/);
   tap('[data-check="waste"]');
   assert.equal(calls.pop()[2].date, '2027-01-13');
+});
+
+test('Müll führt abends die Kopfkarte an, bis „Steht draußen“ getippt ist', async () => {
+  const { root, tap, text } = await mount();
+  tap('.outbtn');
+  assert.equal(root.querySelector('.outbtn'), null);
+  assert.match(text('top'), /Im Haus noch 3 Dinge offen/); assert.doesNotMatch(text('top'), /Gelbe Tonne/);
+  assert.match(text('prep'), /Gelbe Tonne steht draußen/);
+});
+
+test('Müll: scheitert das Speichern im Helfer, bleibt der Hinweis mit Fehlertext', async () => {
+  const { tap, text } = await mount('offen', { ...CONFIG, waste_done: 'input_datetime.out' }, (h) => { h.states['input_datetime.out'] = { state: '2020-01-01', attributes: {} }; h.callService = async () => { throw new Error('x'); }; });
+  tap('.outbtn'); await new Promise((r) => setTimeout(r, 5));
+  assert.match(text('top'), /Gelbe Tonne rausstellen/); assert.match(text('top'), /noch einmal tippen/);
 });

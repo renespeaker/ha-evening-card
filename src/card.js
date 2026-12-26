@@ -43,6 +43,7 @@ const LISTS = ['waste', 'packing', 'family', 'batteries', 'bedtime', 'appliances
 
 const svg = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
 const ICON = {
+  bin: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v5M14 11v5"/>',
   moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
   check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
   done: '<circle cx="12" cy="12" r="9"/><path d="m8 12.300 2.800 2.800L16 9.800"/>',
@@ -104,6 +105,7 @@ button:active{opacity:.7}
 .cell{background:var(--inner);border-radius:8px;padding:6px 10px;font-weight:600;font-size:15px;min-width:0}
 .cell span{display:block;font-size:12.5px;font-weight:500;color:var(--muted)}.cell b{font-size:18px;display:block}
 .cell.y span{color:inherit}
+.outbtn{flex:none;height:56px;padding:0 24px;border:0;border-radius:14px;background:var(--accent);color:#0F1418;font:inherit;font-size:18px;font-weight:700;white-space:nowrap;cursor:pointer}
 .ck{display:flex;align-items:center;gap:12px;height:52px;border-radius:8px;padding:0 12px;line-height:1.25;background:var(--accent-soft);color:var(--text);min-width:0;width:100%;flex:none}
 .ck>div{min-width:0}.ck b{font-size:16px;font-weight:700;display:block}.ck span{font-size:13px;color:var(--muted);display:block}
 .ck i{width:24px;height:24px;border-radius:6px;border:2px solid var(--accent-text);flex:none;display:grid;place-items:center}
@@ -234,7 +236,8 @@ class HaEveningCard extends HTMLElement {
     const d = this._done();
     if (key === 'waste' && this._wasteHelper()) {
       const date = isoDate(addDays(new Date(this._doneDay), d.has('waste') ? -2 : 0)); // zurücknehmen = altes Datum
-      Promise.resolve(this._hass.callService('input_datetime', 'set_datetime', { entity_id: this._config.waste_done, date })).catch(() => {});
+      Promise.resolve(this._hass.callService('input_datetime', 'set_datetime', { entity_id: this._config.waste_done, date }))
+        .then(() => { this._wasteFail = false; }, () => { this._wasteFail = true; }).then(() => this._renderAll());
       return; // neu gezeichnet wird, sobald Home Assistant den Helfer meldet
     }
     if (d.has(key)) d.delete(key); else d.add(key);
@@ -481,12 +484,21 @@ class HaEveningCard extends HTMLElement {
     else { title = 'Alles fertig für die Nacht'; cls = 'g'; icon = 'done'; sub = p.free ? 'Morgen ist frei' : 'Haus, Taschen und Tonne sind erledigt'; }
     if (n && none.length) sub = [sub, `kein Signal: ${none.join(', ')}`].filter(Boolean).join(' · ');
     if (p.problems.length) sub = [sub, ...p.problems].filter(Boolean).join(' · ');
+    // Tonnen gehen abends raus: Bis sie draußen stehen, führt der Müll die Kopfkarte an, alles andere rückt in die Unterzeile.
+    let btn = '';
+    if (p.wasteLeft) {
+      title = `${esc(p.waste)} rausstellen`; icon = 'bin'; cls = 'y';
+      const more = [n ? `${n} im Haus offen` : '', p.packLeft ? `${p.packLeft} einpacken` : '', p.lowLeft ? `${p.lowLeft} laden` : ''].filter(Boolean);
+      sub = [this._wasteFail ? 'Speichern ging nicht, bitte noch einmal tippen' : `Abholung ${dayDiff(p.day, p.now) === 0 ? 'heute' : 'morgen'} früh`,
+        none.length ? `kein Signal: ${none.join(', ')}` : '', more.length ? `Dazu: ${more.join(', ')}` : '', ...p.problems].filter(Boolean).join(' · ');
+      btn = '<button class="outbtn" data-check="waste">Steht draußen</button>';
+    }
     const w = this._warnings();
     const chips = w.slice(0, 2).map((x) => `<div class="chip ${x.level >= 3 ? 'b' : 'y'}">${ic('warn')}<span class="cut">${esc(x.headline)}</span></div>`).join('');
     const beds = bedtimes(this._config.bedtime, p.now, p.free).slice(0, 2);
     const left = (m) => (m <= 0 ? 'jetzt' : m < 60 ? `in ${m} Min.` : `in ${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`);
     const bed = beds.length ? `<div><h2>Ins Bett</h2>${beds.map((b) => `<div class="bed${b.left <= 15 ? ' now' : ''}"><b>${esc(b.name)}</b> ${left(b.left)}</div>`).join('')}</div><div class="vr"></div>` : '';
-    this._set('top', `<div class="sign ${cls}">${ic(icon)}</div><div style="flex:1;min-width:0"><div class="ttl cut">${title}</div><div class="subl cut">${esc(sub)}</div></div>
+    this._set('top', `<div class="sign ${cls}">${ic(icon)}</div><div style="flex:1;min-width:0"><div class="ttl cut">${title}</div><div class="subl cut">${esc(sub)}</div></div>${btn}
 <div class="chips">${chips}</div><div class="field">${bed}<div><h2>${WD_LONG[p.now.getDay()]}, ${ddmm(p.now)}</h2><div class="clock">${hhmm(p.now)}</div></div></div>`);
   }
 
