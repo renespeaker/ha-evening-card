@@ -38,6 +38,7 @@ Alle Abschnitte sind freiwillig. Was nicht eingetragen ist, erscheint nicht.
 | `rain_hint`, `rain_min_mm` | Hinweis bei Regen und Schwelle in mm | „Schirm, Jacke, Matschhose“, `1` |
 | `frost_below`, `frost_minutes` | unter dieser Temperatur so viele Minuten früher los; `false` schaltet ab | `0`, `5` |
 | `waste_calendar` / `waste` | Abfallkalender oder Liste `{entity, name}` | – |
+| `waste_done` | Helfer `input_datetime` (nur Datum): Das Müll-Häkchen gilt damit auf allen Geräten und in der ha-start2-card, sonst nur auf diesem Gerät | – |
 | `route` | `buffer` und `variants` mit `stops` (`name`, `info`, `travel`, `usual`, `arrive_by`, `stay`), wie in der Startkarte. Abends zählt `usual`, weil die Fahrzeit von jetzt nichts über morgen früh sagt | – |
 | `school` | `name`, `lessons`, `dates`, `daily` (jeden Schultag einpacken), `notes` | – |
 | `kita` | `name`, `calendar`, `hide`, `daily`, `rain`, `notes` | – |

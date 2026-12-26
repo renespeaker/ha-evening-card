@@ -11,6 +11,7 @@ export const pad = (n) => String(n).padStart(2, '0');
 export const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 export const ddmm = (d) => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.`;
 export const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+export const isoDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 export const dayDiff = (a, b) => Math.round((startOfDay(a) - startOfDay(b)) / 86400000);
 export const num = (v) => { const n = Number(v); return v === null || v === undefined || v === '' || Number.isNaN(n) ? null : n; };

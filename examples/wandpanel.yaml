@@ -9,6 +9,7 @@ cards:
     theme: auto
     weather: weather.forecast_home
     waste_calendar: calendar.abfall
+    waste_done: input_datetime.mull_draussen   # optional: Helfer „Datum“, teilt das Müll-Häkchen mit der ha-start2-card
     route:
       buffer: 5
       variants:

@@ -1,11 +1,11 @@
 import {
-  WD, WD_LONG, BAD_STATES, esc, hhmm, ddmm, startOfDay, addDays, dayDiff, num, dayWord,
+  WD, WD_LONG, BAD_STATES, esc, hhmm, ddmm, startOfDay, isoDate, addDays, dayDiff, num, dayWord,
   parseEvent, dropRoutine, eventsForDay, schoolDay, wasteDays, wxIcon,
   targetDay, planRoute, kitaClosed, mergeLessons, packingList, dayForecast, houseCheck, applianceState, batteryInfo, bedtimes,
 } from './logic.js';
 import { HOUR, dayStart, fromEnergy, fromWeather, fromRadiation, openMeteoUrl, plausible, profile, sunWindow } from './sun.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const DESIGN_W = 1280;
 const DESIGN_H = 1024;
 const STORE = 'ha-evening-card';
@@ -20,6 +20,7 @@ const DEFAULTS = {
   frost_below: 0, // unter dieser Temperatur zur Abfahrt: Scheiben kratzen; false = aus
   frost_minutes: 5, // so viel früher losfahren
   waste_calendar: '',
+  waste_done: '', // Helfer input_datetime (nur Datum): Abholdatum, dessen Tonnen schon draußen stehen, gilt dann auf allen Geräten
   waste: [], // [{ entity, name }]
   route: null, // wie in ha-start2-card: { buffer, variants: [{ name, stops: [...] }] }
   school: null, // { name, lessons, dates, daily: [], notes: true }
@@ -221,11 +222,21 @@ class HaEveningCard extends HTMLElement {
       let s = null; try { s = JSON.parse(this._read('done')); } catch (err) { /* leer */ }
       this._doneSet = new Set(s && s.day === day && Array.isArray(s.keys) ? s.keys : []); this._doneDay = day;
     }
+    const w = this._wasteHelper();
+    if (w) { if (String(w.state).slice(0, 10) === isoDate(new Date(day))) this._doneSet.add('waste'); else this._doneSet.delete('waste'); }
     return this._doneSet;
   }
 
+  /** Helfer „Müll draußen“ (input_datetime), falls eingetragen und vorhanden; sonst gilt das Häkchen nur auf diesem Gerät. */
+  _wasteHelper() { const s = this._state(this._config.waste_done); return s && s.state !== 'unavailable' ? s : null; }
+
   _toggle(key) {
     const d = this._done();
+    if (key === 'waste' && this._wasteHelper()) {
+      const date = isoDate(addDays(new Date(this._doneDay), d.has('waste') ? -2 : 0)); // zurücknehmen = altes Datum
+      Promise.resolve(this._hass.callService('input_datetime', 'set_datetime', { entity_id: this._config.waste_done, date })).catch(() => {});
+      return; // neu gezeichnet wird, sobald Home Assistant den Helfer meldet
+    }
     if (d.has(key)) d.delete(key); else d.add(key);
     this._write('done', JSON.stringify({ day: this._doneDay, keys: [...d] }));
     this._renderAll();

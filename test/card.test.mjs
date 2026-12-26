@@ -77,3 +77,17 @@ test('leere und falsche Konfiguration, HTML in Daten', async () => {
   root.host.remove(); mock.timers.reset();
   const b = await mount('offen', { ...CONFIG, house: { openings: [{ entity: 'binary_sensor.garagentor', name: '<img src=x>' }] } }); assert.equal(b.root.querySelector('img'), null);
 });
+
+test('Müll-Häkchen über den Helfer: gilt auf allen Geräten und lässt sich zurücknehmen', async () => {
+  const cfg = { ...CONFIG, waste_done: 'input_datetime.out' };
+  const { el, tap, calls, text } = await mount('offen', cfg, (h) => { h.states['input_datetime.out'] = { state: '2027-01-14', attributes: {} }; });
+  assert.match(text('prep'), /Gelbe Tonne rausstellen/);
+  tap('[data-check="waste"]');
+  assert.deepEqual(calls.pop(), ['input_datetime', 'set_datetime', { entity_id: 'input_datetime.out', date: '2027-01-15' }]);
+  assert.match(text('prep'), /Gelbe Tonne rausstellen/); // erst wenn Home Assistant es bestätigt
+  el.hass = { ...el._hass, states: { ...el._hass.states, 'input_datetime.out': { state: '2027-01-15', attributes: {} } } };
+  await new Promise((r) => setTimeout(r, 5));
+  assert.match(text('prep'), /Gelbe Tonne steht draußen/);
+  tap('[data-check="waste"]');
+  assert.equal(calls.pop()[2].date, '2027-01-13');
+});
