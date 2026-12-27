@@ -1,7 +1,7 @@
 import { test, before, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { CONFIG, makeHass } from './fixture.mjs';
+import { CONFIG, makeHass, addHints } from './fixture.mjs';
 
 before(async () => {
   const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://ha.local/' });
@@ -104,4 +104,28 @@ test('Müll: scheitert das Speichern im Helfer, bleibt der Hinweis mit Fehlertex
   const { tap, text } = await mount('offen', { ...CONFIG, waste_done: 'input_datetime.out' }, (h) => { h.states['input_datetime.out'] = { state: '2020-01-01', attributes: {} }; h.callService = async () => { throw new Error('x'); }; });
   tap('.outbtn'); await new Promise((r) => setTimeout(r, 5));
   assert.match(text('top'), /Gelbe Tonne rausstellen/); assert.match(text('top'), /noch einmal tippen/);
+});
+
+const hints = (h) => addHints(h, new Date(2027, 0, 14, 18, 50));
+test('Ungewöhnlich: Dringendes führt die Kopfkarte an und steht nur einmal da', async () => {
+  const { text, tap, calls, root } = await mount('fertig', CONFIG, hints);
+  assert.match(text('top'), /Garagentor offenSeit 23:04, sonst ab 19:10 zu · 2 weitere Hinweise · Gelbe Tonne rausstellen/);
+  assert.match(text('haus'), /^Ungewöhnlich3 HinweiseGaragentor offen.*2× geklingelt.*Nachts \+270 W.*In OrdnungSchiebetürzu/);
+  assert.equal(text('haus').match(/Garagentor/g).length, 1); assert.doesNotMatch(text('haus'), /Kochfeld an|Alles zu und aus/);
+  tap('[data-hint="nachtverbrauch"]'); assert.deepEqual(calls.pop(), ['script', 'ungewoehnlich_ruhe', { hinweis: 'nachtverbrauch' }]);
+  tap('#haus [data-go="/kamera/haustuer"]'); assert.equal(window.location.pathname, '/kamera/haustuer');
+  tap('.outbtn'); assert.doesNotMatch(text('top'), /rausstellen/); assert.equal(root.querySelector('.outbtn'), null);
+});
+
+test('Ungewöhnlich: ohne Hinweise, abgeschaltet, ohne Skript, fremder Link und Fehler', async () => {
+  const a = await mount('fertig'); assert.doesNotMatch(a.text('haus'), /Ungewöhnlich/); assert.match(a.text('haus'), /Alles zu und aus/);
+  a.el.remove(); mock.timers.reset();
+  const b = await mount('fertig', { ...CONFIG, unusual: false }, hints); assert.doesNotMatch(b.text('haus'), /Ungewöhnlich/); assert.match(b.text('haus'), /Garagentor offen/);
+  b.el.remove(); mock.timers.reset();
+  const c = await mount('fertig', CONFIG, (h) => { hints(h); delete h.states['script.ungewoehnlich_ruhe']; h.states['binary_sensor.hinweis_klingel'].attributes.link = '//boese.example'; h.states['binary_sensor.hinweis_strom'].attributes.titel = '<img src=x>'; });
+  assert.equal(c.root.querySelectorAll('#haus .btn').length, 0); assert.equal(c.root.querySelector('img'), null);
+  c.el.remove(); mock.timers.reset();
+  const d = await mount('fertig', CONFIG, (h) => { hints(h); h.callService = async () => { throw new Error('x'); }; });
+  d.tap('[data-hint="garagentor"]'); await new Promise((r) => setTimeout(r, 5)); assert.match(d.text('haus'), /Noch einmal/);
+  assert.throws(() => document.createElement('ha-evening-card').setConfig({ unusual: 'x' }));
 });

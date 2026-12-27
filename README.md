@@ -18,6 +18,10 @@ Alle Namen, Termine und Werte in den Bildern sind erfunden.
 - **Rechts:** Wetter am Morgen, Müll, Akkus unter der Schwelle, Einkaufsliste.
 - **Unten:** Geräte mit Restzeit, der Rat „jetzt“ oder „morgen mit eigener Sonne“ und der Hausspeicher.
 
+**Ungewöhnlich** (oben in der Mitte): Hinweise, die Home Assistant selbst erkennt, z. B. Garagentor zu ungewohnter Zeit. Ohne Hinweis ist der Abschnitt weg.
+
+![Ungewöhnlich](docs/vorschau-ungewoehnlich.png)
+
 „Gute Nacht“ schließt offene Rollos und schaltet Lichter aus und braucht zwei Tipps. Ein Rollo mit `door` fährt nur zu, wenn dieser Kontakt sicher „geschlossen“ meldet. Ein Gerät ohne Signal erscheint als „Kein Signal“, nie als „zu“ oder „aus“.
 
 ## Installation über HACS
@@ -46,6 +50,8 @@ Alle Abschnitte sind freiwillig. Was nicht eingetragen ist, erscheint nicht.
 | `family` | Kalender `{entity, name}` | – |
 | `bedtime` | `{name, time, free}`; `free` gilt, wenn morgen keine Schule ist | – |
 | `house` | `openings`, `covers` (mit `door`), `lights`, `devices` (mit `operation`) | – |
+| `unusual` | `auto` findet die Hinweise selbst, sonst Liste von `binary_sensor` oder `false` | `auto` |
+| `unusual_mute` | Skript für „Heute Ruhe“, bekommt `hinweis`; ohne dieses Skript kein Knopf | `script.ungewoehnlich_ruhe` |
 | `good_night`, `night_action` | Knopf anzeigen; zusätzlich ein Skript oder eine Szene starten | `true`, – |
 | `batteries`, `battery_min` | `{entity, name, charging}` und Schwelle in % | –, `40` |
 | `shopping` | `todo`-Liste, `auto` oder `false` | `auto` |
@@ -57,6 +63,34 @@ Alle Abschnitte sind freiwillig. Was nicht eingetragen ist, erscheint nicht.
 Hinweise in der Beschreibung eines Termins oder einer Schulstunde landen in der Einpack-Liste (`notes: false` schaltet das ab). Häkchen speichert der Browser je Gerät, sie sind also nur auf dem Panel zu sehen, auf dem sie gesetzt wurden.
 
 Für den Sonnen-Rat nutzt die Karte zuerst die Prognose des Energie-Dashboards, sonst Strahlungswerte von [Open-Meteo](https://open-meteo.com/) und zuletzt die Bewölkung. Für Open-Meteo wird der in Home Assistant hinterlegte Standort, auf zwei Nachkommastellen gerundet, übertragen.
+
+## Eigene Hinweise für „Ungewöhnlich“
+
+Jeder `binary_sensor` mit dem Attribut `ungewoehnlich: true` erscheint von selbst, solange er an ist. Beispiel als Vorlage in Home Assistant:
+
+```yaml
+template:
+  - binary_sensor:
+      - name: Kellerfenster nachts offen
+        state: "{{ is_state('binary_sensor.kellerfenster', 'on') and now().hour >= 23 }}"
+        attributes:
+          ungewoehnlich: true
+          titel: Kellerfenster offen
+          text: Es ist nach 23 Uhr
+          stufe: dringend
+          symbol: tuer
+          hinweis: kellerfenster
+          quelle: "{{ ['binary_sensor.kellerfenster'] }}"
+```
+
+| Attribut | Bedeutung |
+| --- | --- |
+| `titel`, `text` | die beiden Zeilen |
+| `stufe` | `dringend` (rot, führt die Kopfkarte an), `leise` (gelb), `klingel` (violett) |
+| `symbol` | `garage`, `strom`, `klingel`, `bewegung`, `herd`, `tuer`; sonst ein Warndreieck |
+| `hinweis` | Kurzname für „Heute Ruhe“ |
+| `link` | Pfad im Dashboard, zeigt „Ansehen“ statt „Heute Ruhe“ |
+| `quelle` | Entitäten, die dann nicht noch einmal im Haus-Check stehen |
 
 ## Entwickeln
 

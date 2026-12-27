@@ -355,3 +355,21 @@ export function bedtimes(list, now, free) {
     return { name: b.name || '', time: t, left: Math.ceil((t - now) / 60000) };
   }).filter((b) => b && b.left <= 180 && b.left > -20).sort((a, b) => a.time - b.time);
 }
+
+// ---------- Ungewöhnlich ----------
+
+/**
+ * Hinweise aus Home Assistant: jeder binary_sensor mit dem Attribut `ungewoehnlich: true`, der an ist.
+ * So erscheint ein neuer Hinweis ohne Änderung an der Karte. only = Liste von Entitäten statt der Suche.
+ * Ergebnis: [{ key, title, sub, cls, icon, link, sources, urgent }], Dringendes zuerst, dann das Neueste.
+ */
+export function unusualHints(states, only) {
+  const ids = Array.isArray(only) ? only : Object.keys(states).filter((id) => id.startsWith('binary_sensor.') && (states[id].attributes || {}).ungewoehnlich === true);
+  return ids.map((id) => [id, states[id]]).filter(([, s]) => s && s.state === 'on').map(([id, s]) => {
+    const a = s.attributes || {}; const urgent = a.stufe === 'dringend';
+    return {
+      key: a.hinweis || '', title: a.titel || a.friendly_name || id, sub: a.text || '', cls: urgent ? 'b' : a.stufe === 'klingel' ? 'ring' : 'y', icon: a.symbol || '',
+      link: typeof a.link === 'string' && /^\/(?!\/)/.test(a.link) ? a.link : '', sources: Array.isArray(a.quelle) ? a.quelle : [], urgent, at: +new Date(s.last_changed) || 0,
+    };
+  }).sort((x, y) => (y.urgent - x.urgent) || (y.at - x.at));
+}

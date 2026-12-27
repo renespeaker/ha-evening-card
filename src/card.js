@@ -1,11 +1,11 @@
 import {
   WD, WD_LONG, BAD_STATES, esc, hhmm, ddmm, startOfDay, isoDate, addDays, dayDiff, num, dayWord,
   parseEvent, dropRoutine, eventsForDay, schoolDay, wasteDays, wxIcon,
-  targetDay, planRoute, kitaClosed, mergeLessons, packingList, dayForecast, houseCheck, applianceState, batteryInfo, bedtimes,
+  targetDay, planRoute, kitaClosed, mergeLessons, packingList, dayForecast, houseCheck, applianceState, batteryInfo, bedtimes, unusualHints,
 } from './logic.js';
 import { HOUR, dayStart, fromEnergy, fromWeather, fromRadiation, openMeteoUrl, plausible, profile, sunWindow } from './sun.js';
 
-const VERSION = '0.1.1';
+const VERSION = '0.2.0';
 const DESIGN_W = 1280;
 const DESIGN_H = 1024;
 const STORE = 'ha-evening-card';
@@ -28,6 +28,8 @@ const DEFAULTS = {
   packing: [{ match: 'Sport', item: 'Turnbeutel' }, { match: 'Schwimm', item: 'Schwimmsachen' }],
   family: [], // [{ entity, name }]
   house: {}, // { openings, covers, lights, devices }
+  unusual: 'auto', // „Ungewöhnlich“: 'auto' = binary_sensor mit Attribut ungewoehnlich: true, Liste von Entitäten, false = aus
+  unusual_mute: 'script.ungewoehnlich_ruhe', // Knopf „Heute Ruhe“, bekommt { hinweis }; false = kein Knopf
   good_night: true, // Knopf „Gute Nacht“
   night_action: '', // zusätzlich ausführen, z. B. scene.gute_nacht oder script.gute_nacht
   batteries: [], // [{ entity, name, charging }]
@@ -52,6 +54,12 @@ const ICON = {
   cover: '<path d="M4 4h16M6 4v16M18 4v16M6 8h12M6 12h12M4 20h16"/>',
   light: '<path d="M9 18h6M10 21h4M8.500 15c-1.500-1.200-2.500-3-2.500-5a6 6 0 0 1 12 0c0 2-1 3.800-2.500 5z"/>',
   device: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 8h16M8 5.500h.01M11 5.500h.01M8 12h8v5H8z"/>',
+  garage: '<path d="M3 20V9l9-5 9 5v11M7 20v-8h10v8M7 15h10M7 18h10"/>',
+  strom: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
+  klingel: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21.500h4"/>',
+  bewegung: '<circle cx="13" cy="4.500" r="1.800"/><path d="M7 21l3.500-6L8 12l1.500-4.500L13 8l2 3 3 1M10.500 15l3 2 1 4M9.500 7.500 6 10v3"/>',
+  herd: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.500" cy="9" r="2"/><circle cx="15.500" cy="9" r="2"/><circle cx="8.500" cy="15" r="2"/><circle cx="15.500" cy="15" r="2"/>',
+  tuer: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M9 11v2M15 11v2"/>',
   none: '<path d="M5 12.500a10 10 0 0 1 14 0M8.500 16a5 5 0 0 1 7 0M12 19.500h.01M4 4l16 16"/>',
 };
 const ic = (n) => svg(ICON[n]);
@@ -61,10 +69,10 @@ const STYLE = `
   --bg:#F2F4F6;--card:#FFFFFF;--inner:#EEF1F4;--line:#D9DFE5;--text:#16202A;--muted:#55626E;--border:#B5C0CA;
   --accent:#F2B544;--accent-soft:#FFF4D6;--accent-text:#8A5800;--good:#1E9E7A;--good-soft:rgba(30,158,122,.14);--good-text:#126B53;
   --warn:#C98A00;--bad:#D64545;--bad-soft:#FDE7E7;--bad-text:#B42F2F;
-  --rain:#3D8FE6;--rain-text:#2A73C2;--sun:#F2B544;--moon:#B9C3CD;--cloud:#CBD3DB;--cloud-dark:#97A4B1;--snow:#FFFFFF;--on:#FFFFFF}
+  --rain:#3D8FE6;--rain-text:#2A73C2;--sun:#F2B544;--moon:#B9C3CD;--cloud:#CBD3DB;--cloud-dark:#97A4B1;--snow:#FFFFFF;--on:#FFFFFF;--ring:#7C4DDB;--ring-soft:#EEE8FA}
 :host([data-theme="dark"]){--bg:#0F1418;--card:#182028;--inner:#1F2933;--line:#26313B;--text:#E8EEF2;--muted:#9AA8B4;--border:#33414D;
   --accent-soft:#3A2F12;--accent-text:#F2B544;--good:#5FD4B1;--good-soft:rgba(95,212,177,.16);--good-text:#5FD4B1;--warn:#F2B544;--bad:#FF6B6B;--bad-soft:rgba(255,107,107,.16);--bad-text:#FF8A8A;
-  --rain:#6CB6FF;--rain-text:#6CB6FF;--moon:#E8EEF2;--cloud:#8896A3;--cloud-dark:#5E6B77;--snow:#E8EEF2;--on:#0F1418}
+  --rain:#6CB6FF;--rain-text:#6CB6FF;--moon:#E8EEF2;--cloud:#8896A3;--cloud-dark:#5E6B77;--snow:#E8EEF2;--on:#0F1418;--ring:#B49CFF;--ring-soft:rgba(180,156,255,.16)}
 *{box-sizing:border-box}
 .stage{position:absolute;left:0;top:0;width:${DESIGN_W}px;height:${DESIGN_H}px;transform-origin:0 0;padding:16px;display:grid;gap:12px;
   grid-template-columns:480px 400px 344px;grid-template-rows:112px 744px 112px;background:var(--bg);color:var(--text);font-size:15px;line-height:1.35;font-variant-numeric:tabular-nums}
@@ -81,6 +89,7 @@ h2 .r{margin-left:auto;letter-spacing:0;text-transform:none;font-weight:600;font
 .y{background:var(--accent-soft);color:var(--accent-text)}
 .g{background:var(--good-soft);color:var(--good-text)}
 .b{background:var(--bad-soft);color:var(--bad-text)}
+.ring{background:var(--ring-soft);color:var(--ring)}
 .n{background:var(--inner);color:var(--muted)}
 [data-go]{cursor:pointer}
 button{font:inherit;color:inherit;text-align:left;border:0;background:none;padding:0;cursor:pointer}
@@ -156,6 +165,7 @@ class HaEveningCard extends HTMLElement {
       for (const v of c.route.variants) if (!Array.isArray(v.stops) || v.stops.length < 2) throw new Error('Jede Routen-Variante braucht mindestens zwei Halte unter "stops"');
     }
     for (const k of ['school', 'kita', 'battery', 'house', 'links', 'sun']) if (c[k] && (typeof c[k] !== 'object' || Array.isArray(c[k]))) throw new Error(`"${k}" muss ein Block sein`);
+    if (c.unusual !== 'auto' && c.unusual !== false && !Array.isArray(c.unusual)) throw new Error('"unusual" muss auto, false oder eine Liste sein');
     c.house = { ...(c.house || {}) }; c.links = c.links || {};
     for (const k of ['openings', 'covers', 'lights', 'devices']) {
       if (c.house[k] !== undefined && !Array.isArray(c.house[k])) throw new Error(`"house.${k}" muss eine Liste sein`);
@@ -418,6 +428,10 @@ class HaEveningCard extends HTMLElement {
     p.low = c.batteries.map((b) => ({ name: b.name || b.entity, v: this._number(b.entity), charging: ['on', 'charging', 'full'].includes(String((this._state(b.charging) || {}).state).toLowerCase()) }))
       .filter((b) => b.v != null && b.v < Number(c.battery_min)).sort((a, b) => a.v - b.v);
     p.house = houseCheck(c.house, this._hass.states);
+    p.unusual = c.unusual === false ? [] : unusualHints(this._hass.states, c.unusual);
+    // Was schon als Hinweis dasteht, erscheint im Haus-Check nicht noch einmal
+    const told = new Set(p.unusual.flatMap((x) => x.sources));
+    p.house.open = p.house.open.filter((x) => !told.has(x.entity));
     p.hasHouse = ['openings', 'covers', 'lights', 'devices'].some((k) => c.house[k].length);
     p.done = this._done();
     p.packLeft = p.pack.filter((x) => !p.done.has(x.key)).length;
@@ -471,7 +485,7 @@ class HaEveningCard extends HTMLElement {
   // ---------- Kopfkarte ----------
 
   _renderTop(p) {
-    const n = this._groups(p.house).length; const none = p.house.none.map((x) => x.name); const rest = [];
+    const n = this._groups(p.house).length + p.unusual.filter((x) => x.sources.length).length; const none = p.house.none.map((x) => x.name); const rest = [];
     if (p.wasteLeft) rest.push(p.waste);
     if (p.packLeft) rest.push(`${p.packLeft} ${p.packLeft === 1 ? 'Sache' : 'Sachen'} einpacken`);
     if (p.lowLeft) rest.push(`${p.lowLeft} ${p.lowLeft === 1 ? 'Gerät' : 'Geräte'} laden`);
@@ -493,6 +507,13 @@ class HaEveningCard extends HTMLElement {
         none.length ? `kein Signal: ${none.join(', ')}` : '', more.length ? `Dazu: ${more.join(', ')}` : '', ...p.problems].filter(Boolean).join(' · ');
       btn = '<button class="outbtn" data-check="waste">Steht draußen</button>';
     }
+    // Dringend Ungewöhnliches geht allem vor, der Müll-Knopf bleibt daneben stehen
+    const u = p.unusual.find((x) => x.urgent);
+    if (u) {
+      title = esc(u.title); cls = 'b'; icon = ICON[u.icon] ? u.icon : 'warn';
+      const more = [p.unusual.length > 1 ? `${p.unusual.length - 1} weitere Hinweise`.replace(/^1 weitere Hinweise/, '1 weiterer Hinweis') : '', p.wasteLeft ? `${p.waste} rausstellen` : ''].filter(Boolean);
+      sub = [u.sub, ...more, p.wasteLeft && this._wasteFail ? 'Speichern ging nicht, bitte noch einmal tippen' : '', none.length ? `kein Signal: ${none.join(', ')}` : ''].filter(Boolean).join(' · ');
+    } else if (p.unusual.length && cls === 'g') { title = 'Alles zu, aber etwas ist ungewöhnlich'; cls = 'y'; icon = 'warn'; sub = p.unusual.map((x) => x.title).join(' · '); }
     const w = this._warnings();
     const chips = w.slice(0, 2).map((x) => `<div class="chip ${x.level >= 3 ? 'b' : 'y'}">${ic('warn')}<span class="cut">${esc(x.headline)}</span></div>`).join('');
     const beds = bedtimes(this._config.bedtime, p.now, p.free).slice(0, 2);
@@ -572,9 +593,19 @@ ${ev.map((e) => row(e.allDay || e.start < p.day ? 'ganzt.' : hhmm(e.start), e)).
 
   _renderHouse(p) {
     const c = this._config; const hc = p.house;
-    if (!p.hasHouse) { this._set('haus', '<h2>Haus-Check</h2><div class="mu">Noch nichts eingetragen (house)</div>'); return; }
-    const groups = this._groups(hc); let h = `<h2${this._go('house')}>Haus-Check</h2>`; let used = 28 + (c.good_night ? 98 : 0);
-    if (!groups.length && !hc.none.length) { h += `<div class="all g">${ic('done')}<b>Alles zu und aus</b></div>`; used += 190; }
+    if (!p.hasHouse && !p.unusual.length) { this._set('haus', '<h2>Haus-Check</h2><div class="mu">Noch nichts eingetragen (house)</div>'); return; }
+    const groups = this._groups(hc); let h = ''; let used = 28 + (c.good_night ? 98 : 0);
+    if (p.unusual.length) {
+      const mute = c.unusual_mute && this._state(c.unusual_mute); const show = p.unusual.length > 4 ? p.unusual.slice(0, 3) : p.unusual;
+      h += `<h2>Ungewöhnlich<span class="r">${p.unusual.length === 1 ? '1 Hinweis' : `${p.unusual.length} Hinweise`}</span></h2>`;
+      for (const x of show) {
+        const btn = x.link ? `<button class="btn" data-go="${esc(x.link)}">Ansehen</button>` : x.key && mute ? `<button class="btn" data-act="mute" data-hint="${esc(x.key)}">${this._muteFail === x.key ? 'Noch einmal' : 'Heute Ruhe'}</button>` : '';
+        h += `<div class="op ${x.cls}">${ic(ICON[x.icon] ? x.icon : 'warn')}<div><b class="cut">${esc(x.title)}</b><span class="two">${esc(x.sub)}</span></div>${btn}</div>`; used += 94;
+      }
+      if (show.length < p.unusual.length) { h += `<div class="mu" style="margin-bottom:10px;flex:none">+ ${esc(p.unusual.slice(3).map((x) => x.title).join(', '))}</div>`; used += 31; }
+    }
+    if (p.hasHouse && (groups.length || hc.none.length || !p.unusual.length)) { h += `<h2${this._go('house')}${p.unusual.length ? ' style="margin-top:8px"' : ''}>Haus-Check</h2>`; if (p.unusual.length) used += 36; }
+    if (p.hasHouse && !p.unusual.length && !groups.length && !hc.none.length) { h += `<div class="all g">${ic('done')}<b>Alles zu und aus</b></div>`; used += 190; }
     for (const g of groups) {
       h += `<div class="op ${g.cls}">${ic(g.icon)}<div><b class="cut">${esc(g.title)}</b><span class="two">${esc(g.sub)}</span></div>${g.act ? `<button class="btn" data-act="${g.act[0]}">${g.act[1]}</button>` : ''}</div>`; used += 94;
     }
@@ -584,7 +615,7 @@ ${ev.map((e) => row(e.allDay || e.start < p.day ? 'ganzt.' : hhmm(e.start), e)).
     if (cv.length) rows.push(['cover', cv.length === 1 ? cv[0].name : `${cv.length} Rollos`, 'zu']);
     if (li.length) rows.push(['light', li.length === 1 ? li[0].name : `${li.length} Lichter`, 'aus']);
     hc.ok.filter((x) => x.kind === 'device').forEach((x) => rows.push(['device', x.name, x.idle ? 'nicht in Betrieb' : 'aus']));
-    const head = groups.length || hc.none.length; const fit = Math.floor((708 - used - (head ? 38 : 0)) / 52);
+    const head = groups.length || hc.none.length || p.unusual.length; const fit = Math.floor((708 - used - (head ? 38 : 0)) / 52);
     if (rows.length && fit > 0) {
       const show = rows.length > fit ? rows.slice(0, fit - 1) : rows;
       if (head) h += '<h2 style="margin:14px 0 6px">In Ordnung</h2>';
@@ -661,7 +692,10 @@ ${ev.map((e) => row(e.allDay || e.start < p.day ? 'ganzt.' : hhmm(e.start), e)).
     if (d.check !== undefined) this._toggle(d.check);
     else if (d.variant !== undefined) { this._variant = Number(d.variant); this._write('variant', d.variant); this._renderAll(); }
     else if (d.act === 'night') this._goodNight();
-    else if (d.act) { const hc = houseCheck(this._config.house, this._hass.states); this._switch(d.act === 'covers' ? hc.covers : [], d.act === 'lights' ? hc.lights : []).catch(() => {}); }
+    else if (d.act === 'mute') {
+      const [domain, service] = this._config.unusual_mute.split('.'); this._muteFail = '';
+      Promise.resolve(this._hass.callService(domain, service, { hinweis: d.hint })).catch(() => { this._muteFail = d.hint; this._renderAll(); });
+    } else if (d.act) { const hc = houseCheck(this._config.house, this._hass.states); this._switch(d.act === 'covers' ? hc.covers : [], d.act === 'lights' ? hc.lights : []).catch(() => {}); }
     else if (d.go) { window.history.pushState(null, '', d.go); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }
   }
 
