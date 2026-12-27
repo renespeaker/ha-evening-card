@@ -74,3 +74,15 @@ export function makeHass(now, scene = 'offen', dark = false, calls = []) {
     connection: { subscribeMessage: (cb) => { setTimeout(() => cb({ forecast: hourly }), 5); return Promise.resolve(() => {}); } },
   };
 }
+
+/** Drei „Ungewöhnlich“-Hinweise, wie sie Vorlagen in Home Assistant liefern. */
+export function addHints(hass, now) {
+  const at = (h, m) => new Date(now.getFullYear(), now.getMonth(), now.getDate(), h, m).toISOString();
+  const hint = (state, attributes, changed) => ({ state, attributes: { ungewoehnlich: true, ...attributes }, last_changed: changed });
+  hass.states['binary_sensor.garagentor'] = { state: 'on', attributes: {}, last_changed: at(17, 40) };
+  hass.states['binary_sensor.hinweis_garage'] = hint('on', { hinweis: 'garagentor', stufe: 'dringend', symbol: 'garage', quelle: ['binary_sensor.garagentor'], titel: 'Garagentor offen', text: 'Seit 23:04, sonst ab 19:10 zu' }, at(17, 50));
+  hass.states['binary_sensor.hinweis_strom'] = hint('on', { hinweis: 'nachtverbrauch', stufe: 'leise', symbol: 'strom', titel: 'Nachts +270 W', text: '520 statt etwa 250 W' }, at(6, 30));
+  hass.states['binary_sensor.hinweis_klingel'] = hint('on', { hinweis: 'klingeln', stufe: 'klingel', symbol: 'klingel', link: '/kamera/haustuer', titel: '2× geklingelt', text: '16:20, niemand war da' }, at(16, 20));
+  hass.states['binary_sensor.hinweis_herd'] = hint('off', { titel: 'Kochfeld an' }, at(6, 0));
+  hass.states['script.ungewoehnlich_ruhe'] = { state: 'off', attributes: {}, last_changed: at(6, 0) };
+}
