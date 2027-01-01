@@ -38,7 +38,7 @@ Alle Abschnitte sind freiwillig. Was nicht eingetragen ist, erscheint nicht.
 | --- | --- | --- |
 | `theme` | `auto`, `light` oder `dark` | `auto` |
 | `weather` | Wetter-Entität mit stündlicher Vorhersage | `weather.forecast_home` |
-| `warnings` | NINA-Warnungen: `auto`, Liste von `binary_sensor` oder `false` | `auto` |
+| `warnings` | NINA-Warnungen: `auto`, Liste von `binary_sensor` oder `false`. Antippen öffnet das Warnfenster mit Landkarte aus `ha-news-card` (ab 0.6.0) | `auto` |
 | `rain_hint`, `rain_min_mm` | Hinweis bei Regen und Schwelle in mm | „Schirm, Jacke, Matschhose“, `1` |
 | `frost_below`, `frost_minutes` | unter dieser Temperatur so viele Minuten früher los; `false` schaltet ab | `0`, `5` |
 | `waste_calendar` / `waste` | Abfallkalender oder Liste `{entity, name}` | – |

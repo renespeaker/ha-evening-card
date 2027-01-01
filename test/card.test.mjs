@@ -30,6 +30,15 @@ test('Abend mit Offenem: alle Bereiche', async () => {
   assert.match(text('foot'), /morgen.*ab \d\d:\d\d läuft sie mit eigener Sonne/);
 });
 
+test('Tipp auf eine Warnung öffnet das Warnfenster der News-Karte', async () => {
+  const on = (headline, severity) => ({ state: 'on', attributes: { headline, severity }, last_changed: new Date().toISOString() });
+  const { root } = await mount('offen', { ...CONFIG, warnings: 'auto' }, (h) => { h.states['binary_sensor.warnung_1'] = on('Sturmböen', 'Minor'); h.states['binary_sensor.warnung_2'] = on('Hochwasser', 'Severe'); });
+  const got = []; const note = (e) => got.push(e.detail.entity_id); window.addEventListener('ha-nina-warnung', note);
+  root.querySelectorAll('.chip').forEach((c) => c.querySelector('span').dispatchEvent(new window.MouseEvent('click', { bubbles: true, composed: true })));
+  window.removeEventListener('ha-nina-warnung', note);
+  assert.deepEqual(got, ['binary_sensor.warnung_2', 'binary_sensor.warnung_1']);
+});
+
 test('Gute Nacht schaltet erst beim zweiten Tippen und nur Offenes', async () => {
   const { tap, calls, text } = await mount();
   tap('.night'); assert.equal(calls.length, 0); assert.match(text('haus'), /noch einmal tippen/);

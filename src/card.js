@@ -5,7 +5,7 @@ import {
 } from './logic.js';
 import { HOUR, dayStart, fromEnergy, fromWeather, fromRadiation, openMeteoUrl, plausible, profile, sunWindow } from './sun.js';
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 const DESIGN_W = 1280;
 const DESIGN_H = 1024;
 const STORE = 'ha-evening-card';
@@ -99,8 +99,8 @@ button:active{opacity:.7}
 .sign{width:64px;height:64px;border-radius:14px;display:grid;place-items:center;flex:none}.sign svg{width:34px;height:34px}
 .ttl{font-size:30px;font-weight:800;letter-spacing:-.5px;line-height:1.3}
 .subl{font-size:14px;color:var(--muted);margin-top:4px}
-.chips{display:flex;flex-direction:column;gap:8px;align-items:flex-end;flex:none;max-width:400px}
-.chip{border-radius:99px;padding:6px 14px;font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center;max-width:100%}.chip svg{width:18px;height:18px}
+.chips{display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none;max-width:400px}
+.chip{border-radius:99px;padding:9px 16px;font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center;max-width:100%}.chip svg{width:18px;height:18px}
 .field{height:80px;flex:none;background:var(--inner);border-radius:12px;padding:0 18px;display:flex;align-items:center;gap:18px}
 .field .vr{width:1px;height:52px;background:var(--line)}.bed{font-size:16px;font-weight:600;line-height:1.35;white-space:nowrap}.bed.now{color:var(--accent-text);font-weight:700}
 .field h2{font-size:11px;margin:0;min-height:0}.clock{font-size:30px;font-weight:800;line-height:1.05;margin-top:2px}
@@ -383,7 +383,7 @@ class HaEveningCard extends HTMLElement {
       const s = hass.states[id];
       if (!s || s.state !== 'on') return null;
       const a = s.attributes || {};
-      return { headline: a.headline || sibling(id, ['headline', 'uberschrift']) || a.friendly_name || 'Warnung', level: LEVEL[String(a.severity || sibling(id, ['severity', 'schwere']) || '').toLowerCase()] || 1 };
+      return { id, headline: a.headline || sibling(id, ['headline', 'uberschrift']) || a.friendly_name || 'Warnung', level: LEVEL[String(a.severity || sibling(id, ['severity', 'schwere']) || '').toLowerCase()] || 1 };
     }).filter(Boolean).sort((x, y) => y.level - x.level);
   }
 
@@ -515,7 +515,7 @@ class HaEveningCard extends HTMLElement {
       sub = [u.sub, ...more, p.wasteLeft && this._wasteFail ? 'Speichern ging nicht, bitte noch einmal tippen' : '', none.length ? `kein Signal: ${none.join(', ')}` : ''].filter(Boolean).join(' · ');
     } else if (p.unusual.length && cls === 'g') { title = 'Alles zu, aber etwas ist ungewöhnlich'; cls = 'y'; icon = 'warn'; sub = p.unusual.map((x) => x.title).join(' · '); }
     const w = this._warnings();
-    const chips = w.slice(0, 2).map((x) => `<div class="chip ${x.level >= 3 ? 'b' : 'y'}">${ic('warn')}<span class="cut">${esc(x.headline)}</span></div>`).join('');
+    const chips = w.slice(0, 2).map((x) => `<button class="chip ${x.level >= 3 ? 'b' : 'y'}" data-nina="${esc(x.id)}">${ic('warn')}<span class="cut">${esc(x.headline)}</span></button>`).join('');
     const beds = bedtimes(this._config.bedtime, p.now, p.free).slice(0, 2);
     const left = (m) => (m <= 0 ? 'jetzt' : m < 60 ? `in ${m} Min.` : `in ${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`);
     const bed = beds.length ? `<div><h2>Ins Bett</h2>${beds.map((b) => `<div class="bed${b.left <= 15 ? ' now' : ''}"><b>${esc(b.name)}</b> ${left(b.left)}</div>`).join('')}</div><div class="vr"></div>` : '';
@@ -686,7 +686,7 @@ ${ev.map((e) => row(e.allDay || e.start < p.day ? 'ganzt.' : hhmm(e.start), e)).
   // ---------- Bedienung ----------
 
   _onClick(ev) {
-    const el = ev.target.closest && ev.target.closest('[data-check],[data-act],[data-variant],[data-go]');
+    const el = ev.target.closest && ev.target.closest('[data-check],[data-act],[data-variant],[data-go],[data-nina]');
     if (!el) return;
     const d = el.dataset;
     if (d.check !== undefined) this._toggle(d.check);
@@ -696,6 +696,8 @@ ${ev.map((e) => row(e.allDay || e.start < p.day ? 'ganzt.' : hhmm(e.start), e)).
       const [domain, service] = this._config.unusual_mute.split('.'); this._muteFail = '';
       Promise.resolve(this._hass.callService(domain, service, { hinweis: d.hint })).catch(() => { this._muteFail = d.hint; this._renderAll(); });
     } else if (d.act) { const hc = houseCheck(this._config.house, this._hass.states); this._switch(d.act === 'covers' ? hc.covers : [], d.act === 'lights' ? hc.lights : []).catch(() => {}); }
+    // Das Warnfenster mit Landkarte kommt aus ha-news-card (ab 0.6.0); ohne sie passiert nichts.
+    else if (d.nina) window.dispatchEvent(new CustomEvent('ha-nina-warnung', { detail: { entity_id: d.nina } }));
     else if (d.go) { window.history.pushState(null, '', d.go); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); }
   }
 
